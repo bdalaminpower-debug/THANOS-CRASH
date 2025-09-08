@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Crash Signal UI</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #0f0f1a;
+      font-family: "Poppins", sans-serif;
+    }
+
+    /* Main Container */
+    .linear-box {
+      position: relative;
+      width: 250px;
+      height: 250px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #1b1b2f, #151521);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+
+    /* Rotating Border */
+    .rotating-stroke {
+      position: absolute;
+      top: -5px;
+      left: -5px;
+      right: -5px;
+      bottom: -5px;
+      border: 3px dashed #00ff9d;
+      border-radius: 20px;
+      animation: rotateBorder 4s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes rotateBorder {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Text inside */
+    #number {
+      font-size: 2.5rem;
+      font-weight: bold;
+      color: #00ff9d;
+      z-index: 2;
+      text-shadow: 0 0 10px #00ff9d, 0 0 20px #00ff9d;
+    }
+
+    /* WebSocket Status */
+    #appMsg {
+      position: absolute;
+      bottom: 10px;
+      font-size: 0.9rem;
+      color: #888;
+    }
+  </style>
+</head>
+<body onload="ensureWebSocket()">
+
+  <div class="linear-box">
+    <div class="rotating-stroke"></div>
+    <div id="number">1.00x</div>
+    <div id="appMsg"></div>
+  </div>
+
+  <script>
+    let socket = null;
+    const numberDiv = document.getElementById("number");
+    const appMsg = document.getElementById("appMsg");
+
+    function updateNumber(value) {
+      numberDiv.textContent = value.toFixed(2) + "x";
+    }
+
+    function ensureWebSocket() {
+      if (socket && (socket.readyState === 1 || socket.readyState === 0)) return;
+
+      socket = new WebSocket("wss://eg1xbet.com/games-frame/sockets/crash?appGuid=00000000-0000-0000-0000-000000000000&whence=110&fcountry=66&ref=1&gr=0&lng=ar");
+
+      socket.onopen = () => {
+        appMsg.textContent = "WebSocket: open";
+        socket.send('{"protocol":"json","version":1}\x1e');
+        socket.send('{"arguments":[{"activity":30,"currency":119}],"invocationId":"0","target":"Guest","type":1}\x1e');
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const txt = event.data.endsWith('\x1e') ? event.data.slice(0, -1) : event.data;
+          const data = JSON.parse(txt);
+          if (data.target === "OnCrash") {
+            const crashValue = data.arguments[0].f;
+            updateNumber(crashValue);
+          }
+        } catch (e) {
+          console.error("Parse error:", e);
+        }
+      };
+
+      socket.onerror = () => { appMsg.textContent = "WebSocket: error"; };
+      socket.onclose = () => { appMsg.textContent = "WebSocket: closed"; };
+    }
+
+    function closeWebSocket() {
+      try { if (socket) socket.close(); } catch (e) {}
+      socket = null;
+    }
+  </script>
+
+</body>
+</html>
